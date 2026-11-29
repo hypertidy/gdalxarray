@@ -161,3 +161,73 @@ stores:
     permanence: permanent
     used_in: [gallery/cog.qmd]
     source: wxylib/design measurements/cop30
+
+  # ---- Tile services (XYZ, WMTS, WCS) ---------------------------------------
+  - key: osm-xyz
+    title: OpenStreetMap standard tiles as a GDAL WMS (TMS) description
+    dsn: |
+      <GDAL_WMS>
+        <Service name="TMS"><ServerUrl>https://tile.openstreetmap.org/${z}/${x}/${y}.png</ServerUrl></Service>
+        <DataWindow>
+          <UpperLeftX>-20037508.34</UpperLeftX><UpperLeftY>20037508.34</UpperLeftY>
+          <LowerRightX>20037508.34</LowerRightX><LowerRightY>-20037508.34</LowerRightY>
+          <TileLevel>19</TileLevel><TileCountX>1</TileCountX><TileCountY>1</TileCountY>
+          <YOrigin>top</YOrigin>
+        </DataWindow>
+        <Projection>EPSG:3857</Projection>
+        <BlockSizeX>256</BlockSizeX><BlockSizeY>256</BlockSizeY>
+        <BandsCount>3</BandsCount>
+        <UserAgent>gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)</UserAgent>
+        <MaxConnections>2</MaxConnections>
+        <Cache><Path>_tilecache/osm</Path></Cache>
+      </GDAL_WMS>
+    multidim: false
+    provider: OpenStreetMap Foundation
+    permanence: permanent
+    used_in: [gallery/tile-services.qmd]
+    note: Opening a TMS description makes no request, so the liveness check only proves GDAL parses it. Tile usage policy applies (identifiable User-Agent, low concurrency, no bulk download).
+
+  - key: kartverket-wmts
+    title: Kartverket topographic WMTS, UTM 33N tile matrix
+    dsn: WMTS:https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml,layer=topo,tilematrixset=utm33n
+    multidim: false
+    provider: Kartverket (Norwegian Mapping Authority)
+    permanence: permanent
+    confirm: true
+    used_in: [gallery/tile-services.qmd]
+    note: CC BY 4.0, attribution required.
+
+  - key: gibs-bluemarble-4326
+    title: NASA GIBS Blue Marble Next Generation, geographic tile matrix
+    dsn: |
+      <GDAL_WMS>
+        <Service name="TMS"><ServerUrl>https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/${z}/${y}/${x}.jpeg</ServerUrl></Service>
+        <DataWindow>
+          <UpperLeftX>-180.0</UpperLeftX><UpperLeftY>90</UpperLeftY>
+          <LowerRightX>396.0</LowerRightX><LowerRightY>-198</LowerRightY>
+          <TileLevel>8</TileLevel><TileCountX>2</TileCountX><TileCountY>1</TileCountY>
+          <YOrigin>top</YOrigin>
+        </DataWindow>
+        <Projection>EPSG:4326</Projection>
+        <BlockSizeX>512</BlockSizeX><BlockSizeY>512</BlockSizeY>
+        <BandsCount>3</BandsCount>
+        <ZeroBlockHttpCodes>400,404</ZeroBlockHttpCodes>
+        <UserAgent>gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)</UserAgent>
+        <Cache><Path>_tilecache/gibs</Path></Cache>
+      </GDAL_WMS>
+    multidim: false
+    provider: NASA GIBS
+    permanence: permanent
+    confirm: true
+    used_in: [gallery/tile-services.qmd]
+    note: Opening a TMS description makes no request, so the liveness check only proves GDAL parses it.
+
+  - key: ea-lidar-wcs
+    title: Environment Agency LiDAR composite DTM 1 m (WCS 2.0.1)
+    dsn: WCS:https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs?version=2.0.1&coverage=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m
+    multidim: false
+    provider: Environment Agency (England)
+    permanence: permanent
+    confirm: true
+    used_in: [gallery/tile-services.qmd]
+    note: Open Government Licence. The host throttles bursts; keep concurrency low.

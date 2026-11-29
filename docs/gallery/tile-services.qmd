@@ -1,0 +1,290 @@
+---
+title: "Tile services: XYZ, WMTS and WCS"
+description: "Web map tiles and coverages as lazy arrays, warped on read onto the grid you want."
+categories: [XYZ, WMTS, WCS, warp, classic]
+---
+
+```{python}
+#| echo: false
+from _common import *
+import matplotlib.pyplot as plt
+from pyproj import Transformer
+```
+
+GDAL reads tile services through its WMS, WMTS and WCS drivers. To
+GDAL a tile service is just a raster, with its zoom levels as
+overviews. gdalxarray opens it like any other raster, and
+`gdalxarray.warp()` puts it on any grid: any CRS, any extent, any
+resolution. The warp reads only the tiles under the output, from
+the zoom level that matches the output resolution.
+
+An XYZ service needs only a short XML description: the URL template,
+the extent of zoom 0, the deepest zoom, and some rules for using the
+service politely.
+
+```{python}
+OSM = """<GDAL_WMS>
+  <Service name="TMS"><ServerUrl>https://tile.openstreetmap.org/${z}/${x}/${y}.png</ServerUrl></Service>
+  <DataWindow>
+    <UpperLeftX>-20037508.34</UpperLeftX><UpperLeftY>20037508.34</UpperLeftY>
+    <LowerRightX>20037508.34</LowerRightX><LowerRightY>-20037508.34</LowerRightY>
+    <TileLevel>19</TileLevel><TileCountX>1</TileCountX><TileCountY>1</TileCountY>
+    <YOrigin>top</YOrigin>
+  </DataWindow>
+  <Projection>EPSG:3857</Projection>
+  <BlockSizeX>256</BlockSizeX><BlockSizeY>256</BlockSizeY>
+  <BandsCount>3</BandsCount>
+  <UserAgent>gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)</UserAgent>
+  <MaxConnections>2</MaxConnections>
+  <Cache><Path>_tilecache/osm</Path></Cache>
+</GDAL_WMS>"""
+```
+
+```{python}
+#| echo: false
+assert OSM.strip() == store("osm-xyz")["dsn"].strip()
+```
+
+`UserAgent` and `MaxConnections` follow the OpenStreetMap tile usage
+policy. `Cache` keeps every tile on disk, so a later read of the same
+area makes no requests.
+
+## The whole world as one lazy array
+
+```{python}
+#| echo: false
+#| output: asis
+status_callout("osm-xyz")
+```
+
+Opening the service reads nothing over the network. At zoom 19 the
+world is 134 million pixels on a side. The x and y coordinates are an
+affine index, not arrays, so even at that size the open is instant.
+
+```{python}
+#| error: true
+if live("osm-xyz"):
+    world = xr.open_dataset(OSM, engine="gdalxarray", multidim=False)["band_data"]
+    print(world.shape)
+```
+
+Don't pass `chunks={}` to a raster this size: dask would try to plan
+one task per tile, for every tile on Earth. Select a window first, or
+warp.
+
+## London on British National Grid
+
+The tiles are Web Mercator. The warp below puts them on the Ordnance
+Survey grid, at a whole-metre extent and 1 m pixels, in one step.
+
+```{python}
+#| error: true
+#| fig-cap: "OpenStreetMap around Westminster, warped from Web Mercator tiles to EPSG:27700 at 1 m. Map data (c) OpenStreetMap contributors."
+if live("osm-xyz"):
+    rec = gdalxarray.warp(OSM, crs="EPSG:27700", bbox=(529800, 179200, 530600, 179800),
+                          resolution=1, resampling="bilinear")
+    bng = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"]
+    print(bng.shape, float(bng.x[0]), float(bng.y[0]))
+    fig, ax = plt.subplots(figsize=(8, 6))
+    bng.plot.imshow(ax=ax, rgb="band")
+    ax.set_aspect("equal")
+    plt.show()
+```
+
+The first pixel centre is half a metre in from the corner you asked
+for. Nothing was snapped to the tile grid.
+
+## The resolution picks the zoom
+
+The same source, at 200 m over south-east England. GDAL chooses the
+overview, that is the zoom level, that fits the output resolution.
+It fetches a handful of zoom 9 or 10 tiles, not thousands at zoom 19.
+
+```{python}
+#| error: true
+#| fig-cap: "The same OSM source at 200 m on EPSG:27700. Map data (c) OpenStreetMap contributors."
+if live("osm-xyz"):
+    rec = gdalxarray.warp(OSM, crs="EPSG:27700", bbox=(450000, 100000, 650000, 230000),
+                          resolution=200, resampling="average")
+    se = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"]
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+    se.plot.imshow(ax=ax, rgb="band")
+    ax.set_aspect("equal")
+    plt.show()
+```
+
+## Chips on their local UTM zone
+
+For sample chips, each site can have its own grid. Here each one is
+in its own UTM zone, centred on whole 10 m, from the one source:
+
+```{python}
+#| error: true
+#| fig-cap: "2.56 km chips at 10 m, each in its own UTM zone. Map data (c) OpenStreetMap contributors."
+if live("osm-xyz"):
+    sites = {"Hobart": (147.33, -42.88), "Oslo": (10.75, 59.91),
+             "Quito": (-78.47, -0.18), "Anchorage": (-149.90, 61.22)}
+    fig, axs = plt.subplots(1, 4, figsize=(12, 3.4), layout="constrained")
+    for ax, (name, (lon, lat)) in zip(axs, sites.items()):
+        epsg = (32700 if lat < 0 else 32600) + int((lon + 180) // 6) + 1
+        cx, cy = Transformer.from_crs(4326, epsg, always_xy=True).transform(lon, lat)
+        cx, cy = round(cx, -1), round(cy, -1)
+        rec = gdalxarray.warp(OSM, crs=f"EPSG:{epsg}", resolution=10,
+                              bbox=(cx - 1280, cy - 1280, cx + 1280, cy + 1280))
+        chip = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"]
+        chip.plot.imshow(ax=ax, rgb="band")
+        ax.set_title(f"{name}, EPSG:{epsg}"); ax.set_aspect("equal"); ax.set_axis_off()
+    plt.show()
+```
+
+Each recipe is a VRT string. Save it next to the chip, and the chip
+can be rebuilt from its source exactly, or rebuilt later at another
+resolution.
+
+## A WMTS on its own tile matrix
+
+```{python}
+#| echo: false
+#| output: asis
+status_callout("kartverket-wmts")
+```
+
+The `WMTS:` prefix reads the capabilities document and opens one
+layer on one tile matrix set. The Norwegian topographic cache is
+published on UTM zone 33N, but Bergen is in zone 32. The warp moves
+it there:
+
+```{python}
+#| error: true
+#| fig-cap: "Kartverket topographic map of central Bergen, from its UTM 33N tile matrix to UTM 32N at 2 m. (c) Kartverket, CC BY 4.0."
+dsn = "WMTS:https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml,layer=topo,tilematrixset=utm33n"
+if live("kartverket-wmts"):
+    topo = xr.open_dataset(dsn, engine="gdalxarray", multidim=False)["band_data"]
+    print(topo.shape)
+    cx, cy = Transformer.from_crs(4326, 32632, always_xy=True).transform(5.324, 60.393)
+    cx, cy = round(cx, -2), round(cy, -2)
+    rec = gdalxarray.warp(dsn, crs="EPSG:32632", resolution=2,
+                          bbox=(cx - 1500, cy - 1000, cx + 1500, cy + 1000))
+    bergen = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"]
+    fig, ax = plt.subplots(figsize=(8, 5.5))
+    bergen.isel(band=slice(0, 3)).plot.imshow(ax=ax, rgb="band")
+    ax.set_aspect("equal")
+    plt.show()
+```
+
+```{python}
+#| echo: false
+assert dsn == store("kartverket-wmts")["dsn"]
+```
+
+## Blue Marble onto Antarctica
+
+```{python}
+#| echo: false
+#| output: asis
+status_callout("gibs-bluemarble-4326")
+```
+
+NASA GIBS publishes each layer in several projections. Its geographic
+tile matrix has two 512-pixel tiles at zoom 0. Warping it to polar
+stereographic gives a map with no Web Mercator cut-off at 85 degrees.
+
+```{python}
+GIBS = """<GDAL_WMS>
+  <Service name="TMS"><ServerUrl>https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/${z}/${y}/${x}.jpeg</ServerUrl></Service>
+  <DataWindow>
+    <UpperLeftX>-180.0</UpperLeftX><UpperLeftY>90</UpperLeftY>
+    <LowerRightX>396.0</LowerRightX><LowerRightY>-198</LowerRightY>
+    <TileLevel>8</TileLevel><TileCountX>2</TileCountX><TileCountY>1</TileCountY>
+    <YOrigin>top</YOrigin>
+  </DataWindow>
+  <Projection>EPSG:4326</Projection>
+  <BlockSizeX>512</BlockSizeX><BlockSizeY>512</BlockSizeY>
+  <BandsCount>3</BandsCount>
+  <ZeroBlockHttpCodes>400,404</ZeroBlockHttpCodes>
+  <UserAgent>gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)</UserAgent>
+  <Cache><Path>_tilecache/gibs</Path></Cache>
+</GDAL_WMS>"""
+```
+
+```{python}
+#| echo: false
+assert GIBS.strip() == store("gibs-bluemarble-4326")["dsn"].strip()
+```
+
+```{python}
+#| error: true
+#| fig-cap: "Blue Marble Next Generation (NASA GIBS), warped from its geographic tile matrix to EPSG:3031 at 8 km."
+if live("gibs-bluemarble-4326"):
+    rec = gdalxarray.warp(GIBS, crs="EPSG:3031", bbox=(-4e6, -4e6, 4e6, 4e6),
+                          resolution=8000, resampling="average")
+    ant = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"]
+    fig, ax = plt.subplots(figsize=(7, 7))
+    ant.plot.imshow(ax=ax, rgb="band")
+    ax.set_aspect("equal")
+    plt.show()
+```
+
+## A numerical coverage over WCS
+
+```{python}
+#| echo: false
+#| output: asis
+status_callout("ea-lidar-wcs")
+```
+
+A WCS returns values, not pictures. The `WCS:` prefix opens a
+coverage; here it is England's 1 m LiDAR composite terrain model. The
+warp puts it on a 2 m grid in the Lake District, and the result can
+be used for analysis (here, hillshade):
+
+```{python}
+#| error: true
+#| fig-cap: "Environment Agency LiDAR composite DTM around Scafell Pike, 2 m on EPSG:27700, with hillshade."
+dsn = ("WCS:https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs"
+       "?version=2.0.1&coverage=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m")
+if live("ea-lidar-wcs"):
+    rec = gdalxarray.warp(dsn, crs="EPSG:27700", bbox=(320000, 505000, 324000, 509000),
+                          resolution=2, resampling="bilinear", nodata=-9999)
+    dtm = xr.open_dataset(rec, engine="gdalxarray", multidim=False)["band_data"].isel(band=0)
+    dtm = dtm.where(dtm > -9999)
+    dzdy, dzdx = np.gradient(dtm.values, -2.0, 2.0)          # rows run north to south
+    az, alt = np.radians(315), np.radians(45)                 # light from the north-west
+    slope = np.arctan(np.hypot(dzdx, dzdy))
+    aspect = np.arctan2(-dzdx, dzdy)
+    shade = np.sin(alt) * np.cos(slope) + np.cos(alt) * np.sin(slope) * np.cos(az - aspect)
+    fig, ax = plt.subplots(figsize=(7, 6))
+    dtm.plot(ax=ax, cmap="gist_earth", cbar_kwargs={"label": "elevation (m)"})
+    ax.imshow(shade, cmap="gray", alpha=0.35,
+              extent=(float(dtm.x[0]), float(dtm.x[-1]), float(dtm.y[-1]), float(dtm.y[0])))
+    ax.set_aspect("equal")
+    plt.show()
+```
+
+```{python}
+#| echo: false
+assert dsn == store("ea-lidar-wcs")["dsn"]
+```
+
+## Using a service politely
+
+Being polite is the caller's job, and GDAL has the settings for it:
+
+| Setting | Where | Effect |
+|---|---|---|
+| `<UserAgent>` | WMS XML | identifies you; some hosts refuse requests without one |
+| `<MaxConnections>` | WMS XML | concurrent requests to the host (default 2) |
+| `<Cache><Path>` | WMS XML | tiles kept on disk and reused |
+| `GDAL_HTTP_MAX_RETRY`, `GDAL_HTTP_RETRY_DELAY` | config option | retries on 429 and 5xx |
+| `GDAL_HTTP_USERAGENT`, `GDAL_HTTP_HEADERS` | config option | the same, for `WMTS:` and `WCS:` sources |
+
+With dask, keep the band dimension in one chunk
+(`chunks={"band": -1, "x": 1024, "y": 1024}`). Otherwise each band
+chunk fetches the same tiles again. Tiles on the seams between chunks
+are also fetched once per chunk; the cache absorbs those.
+
+```{python}
+#| echo: false
+#| output: asis
+footer()
+```
