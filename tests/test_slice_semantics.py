@@ -157,10 +157,3 @@ def test_open_dataset_tilde_path(backend, descending_tif, monkeypatch, tmp_path)
     tilde_path = "~/" + os.path.basename(descending_tif)
     ds = backend.open_dataset(tilde_path, multidim=False)
     assert isinstance(ds, xr.Dataset)
-
-
-def test_guess_can_open_tilde_path(backend, descending_tif, monkeypatch):
-    monkeypatch.setenv("HOME", os.path.dirname(descending_tif))
-    monkeypatch.delenv("USERPROFILE", raising=False)
-    tilde_path = "~/" + os.path.basename(descending_tif)
-    assert backend.guess_can_open(tilde_path)

@@ -247,3 +247,41 @@ def test_raster_index_carries_crs(backend, synthetic_geotiff):
     assert isinstance(index, RasterIndex)
     assert index.crs is not None
     assert index.crs == ds.proj.crs
+
+
+def test_crs_written_the_cf_way(backend, synthetic_geotiff):
+    """Same spelling as the multidim path: crs_wkt plus grid_mapping."""
+    for band_as_dim in (True, False):
+        ds = backend.open_dataset(synthetic_geotiff, multidim=False, band_as_dim=band_as_dim)
+        assert "crs_wkt" in ds["crs"].attrs
+        assert ds.proj.crs.to_epsg() == 4326
+        for name in ds.data_vars:
+            assert ds[name].attrs.get("grid_mapping") == "crs"
+
+
+def test_no_crs_means_no_grid_mapping(backend, tmp_path):
+    from osgeo import gdal
+
+    path = str(tmp_path / "nocrs.tif")
+    ds = gdal.GetDriverByName("GTiff").Create(path, 4, 3, 1, gdal.GDT_Byte)
+    ds.GetRasterBand(1).WriteArray(np.zeros((3, 4), dtype=np.uint8))
+    ds = None
+    out = backend.open_dataset(path, multidim=False)
+    assert "crs" not in out.variables
+    assert "grid_mapping" not in out["band_data"].attrs
+
+
+def test_multidim_open_of_classic_raster_names_the_fix(backend, synthetic_geotiff):
+    """The default multidim open of a GeoTIFF says to pass multidim=False."""
+    with pytest.raises(ValueError, match="multidim=False") as excinfo:
+        backend.open_dataset(synthetic_geotiff)
+    msg = str(excinfo.value)
+    assert "GTiff" in msg
+    assert "3 bands" in msg
+
+
+def test_multidim_open_of_unreadable_file_keeps_gdal_error(backend, tmp_path):
+    path = tmp_path / "notes.txt"
+    path.write_text("not a raster\n")
+    with pytest.raises(RuntimeError, match="not recognized"):
+        backend.open_dataset(str(path))
