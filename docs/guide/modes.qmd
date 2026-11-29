@@ -20,6 +20,16 @@ import matplotlib.pyplot as plt
 | Georeferencing | geotransform + CRS, as a `RasterIndex` and `CRSIndex` | coordinate arrays from the source |
 | Natural for | GeoTIFF/COG, JPEG2000, classic VRT, warped VRT | netCDF, HDF5, Zarr, GRIB, multidim VRT, Icechunk |
 
+A source that only the classic model can read, such as a GeoTIFF, needs
+`multidim=False`; opened with the default it raises an error that says
+so.
+
+Name the engine when you open: `engine="gdalxarray"`. Left to choose for
+itself, xarray picks `gdalxarray` only for strings no other engine
+understands (`/vsicurl/...`, `vrt://`, `ZARR:"..."`, `NETCDF:"..."`) that
+the multidim model can read. An ordinary path such as `image.tif`,
+`store.zarr` or `file.nc` goes to whichever engine normally handles it.
+
 ## Classic, bands as a dimension
 
 The default for `multidim=False`: one `band_data` variable with
@@ -41,7 +51,9 @@ ds
 ```
 
 The cell coordinates come from the geotransform, and the CRS rides on
-the `crs` coordinate's index:
+the `crs` coordinate's index. It is also written the CF way, as `crs_wkt`
+on that coordinate and `grid_mapping="crs"` on the data variable, for
+readers such as rioxarray that look there:
 
 ```{python}
 ds.xindexes["crs"]

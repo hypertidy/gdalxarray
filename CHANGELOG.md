@@ -23,6 +23,17 @@
   - **Dimension types**: GDAL's `HORIZONTAL_X` / `HORIZONTAL_Y` / `VERTICAL`
     / `TEMPORAL` become CF `axis` X / Y / Z / T on the index coordinates.
 
+- The classic-raster path writes the CRS the CF way too, as the multidim
+  path does: `crs_wkt` on the `crs` coordinate and `grid_mapping="crs"` on
+  the data variables. The CRS was reachable only through the xproj
+  `CRSIndex`, so readers that follow CF conventions found none
+  (`ds.rio.crs` was `None` for a classic open).
+- Opening a classic-only source with the default `multidim=True` (a
+  GeoTIFF, a PNG, a `vrt://` string) now raises a `ValueError` that names
+  the driver and says to pass `multidim=False`. It used to surface GDAL's
+  "not recognized as being in a supported file format", or "No root group
+  found". Sources that neither API can open keep GDAL's own error.
+
 ### Added
 
 - CF-1.8 geometry containers now reach xarray in the multidim path, so a
@@ -38,6 +49,20 @@
 
 ### Changed
 
+- Engine auto-detection is much narrower. Without `engine=`, xarray asks
+  gdalxarray before its zarr engine, kerchunk and rioxarray's rasterio
+  engine, and `guess_can_open` used to accept anything `gdal.Open` could
+  open. Installing gdalxarray therefore took `xr.open_dataset("store.zarr")`
+  away from the zarr engine, made `xr.open_dataset("image.tif")` fail
+  (claimed, then refused by the default multidim open) even with rioxarray
+  installed, and silently opened `file.nc` when no netCDF engine was
+  installed, in place of xarray's missing-dependency error. gdalxarray now
+  volunteers only for strings no other engine understands (`/vsi...` paths,
+  `vrt://`, and driver prefixes such as `ZARR:` or `NETCDF:`), and only
+  when the default multidim open can read them. Ordinary paths and URLs
+  are never claimed: pass `engine="gdalxarray"`, as the documentation
+  always has. `~` paths are no longer claimed either; `open_dataset` still
+  expands them.
 - Sparse selections on the multidim path read only what they select.
   The multidim array now declares `IndexingSupport.OUTER`, so an integer
   or boolean indexer such as `isel(time=(t.month == 6) & (t.day == 27))`

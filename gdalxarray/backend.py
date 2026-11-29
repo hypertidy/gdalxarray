@@ -17,6 +17,7 @@ import hashlib
 import itertools
 import logging
 import os
+import re
 import threading
 import warnings
 
@@ -192,6 +193,56 @@ def _restore_geometry_grid_mapping(group, listed, data_vars, coords) -> None:
         elif getattr(existing, "attrs", {}).get("crs_wkt") != wkt:
             continue  # name taken by a different CRS; leave this container alone
         var.attrs["grid_mapping"] = gm_name
+
+
+# A driver connection prefix such as ``ZARR:`` or ``NETCDF:``: two or more
+# characters before the colon (so not a Windows drive letter), not followed by
+# ``//`` (a URL scheme such as ``https://`` or ``s3://``) or by another colon
+# (fsspec chaining such as ``simplecache::``).
+_GDAL_PREFIX_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]+:(?!//|:)")
+
+
+def _is_gdal_specific_dsn(dsn) -> bool:
+    """Whether ``dsn`` is a form only GDAL understands.
+
+    True for GDAL virtual file systems (``/vsicurl/...``, ``/vsis3/...``),
+    ``vrt://`` connection strings and driver-prefixed strings
+    (``ZARR:"..."``, ``NETCDF:"...":var``). False for ordinary file paths
+    and for URLs, which other xarray engines may be meant to open.
+    """
+    if not isinstance(dsn, str):
+        return False
+    if dsn.startswith(("/vsi", "vrt://")):
+        return True
+    return _GDAL_PREFIX_RE.match(dsn) is not None
+
+
+def _classic_only_hint(dsn) -> str | None:
+    """Error text for a source the multidim API refuses but the classic API opens.
+
+    The multidim API is the default, and for a format without multidim
+    support (GeoTIFF, PNG, a warped VRT, ...) GDAL only says the file is
+    "not recognized as being in a supported file format". When the classic
+    raster API does open the source with at least one band, return a message
+    naming ``multidim=False``; otherwise None, and the caller keeps GDAL's
+    own error. Mirrors the refusal the classic path gives a multidim store.
+    """
+    try:
+        ds = gdal.Open(dsn, gdal.GA_ReadOnly)
+    except RuntimeError:
+        return None
+    if ds is None or ds.RasterCount == 0:
+        return None
+    driver = ds.GetDriver().GetDescription() if ds.GetDriver() else "GDAL"
+    bands = ds.RasterCount
+    ds = None
+    return (
+        f"{dsn!r} cannot be opened with GDAL's multidimensional API, which is "
+        f"the default (multidim=True), but the {driver} driver opens it as a "
+        f"classic raster with {bands} band{'s' if bands != 1 else ''}. "
+        "Pass multidim=False to read it: "
+        "xr.open_dataset(..., engine='gdalxarray', multidim=False)"
+    )
 
 
 def _expand_tilde(dsn):
@@ -1171,8 +1222,15 @@ class GDALBackendEntrypoint(BackendEntrypoint):
 
         # Spatial coords and CRS for both layouts
         ds = ds.assign_coords(xr.Coordinates.from_xindex(index))
-        if len(projection) > 0:
-            ds = ds.proj.assign_crs(crs=projection)
+        if len(projection) > 0 and "crs" not in ds.variables:
+            # As on the multidim path: an xproj CRSIndex on a scalar ``crs``
+            # coordinate, plus the CF spelling (``crs_wkt`` on that
+            # coordinate, ``grid_mapping="crs"`` on the data variables) so
+            # readers that follow CF conventions (rioxarray, writers that
+            # emit netCDF) find the CRS too.
+            ds = ds.proj.assign_crs(crs=projection).proj.write_crs_info()
+            for name in ds.data_vars:
+                ds[name].attrs.setdefault("grid_mapping", "crs")
 
         # Serialization-safe provenance hints in encoding (strings only).
         ds.encoding["source"] = filename_or_obj
@@ -1346,13 +1404,26 @@ class GDALBackendEntrypoint(BackendEntrypoint):
         self, filename_or_obj, group, drop_variables, mask_and_scale=True, config_options=None
     ):
         """Open using GDAL's multidimensional API."""
-        dataset = gdal.OpenEx(filename_or_obj, gdal.OF_MULTIDIM_RASTER | gdal.GA_ReadOnly)
+        try:
+            dataset = gdal.OpenEx(filename_or_obj, gdal.OF_MULTIDIM_RASTER | gdal.GA_ReadOnly)
+        except RuntimeError as e:
+            hint = _classic_only_hint(filename_or_obj)
+            if hint:
+                raise ValueError(hint) from e
+            raise
         if dataset is None:
-            raise ValueError(f"Could not open {filename_or_obj} with GDAL multidim API")
+            raise ValueError(
+                _classic_only_hint(filename_or_obj)
+                or f"Could not open {filename_or_obj} with GDAL multidim API"
+            )
 
         root_group = dataset.GetRootGroup()
         if root_group is None:
-            raise ValueError(f"No root group found in {filename_or_obj}")
+            # e.g. a vrt:// connection string: the open succeeds but yields
+            # a classic dataset with no multidim hierarchy.
+            raise ValueError(
+                _classic_only_hint(filename_or_obj) or f"No root group found in {filename_or_obj}"
+            )
 
         driver_name = dataset.GetDriver().GetDescription() if dataset.GetDriver() else None
 
@@ -1526,14 +1597,31 @@ class GDALBackendEntrypoint(BackendEntrypoint):
     # ------------------------------------------------------------------
 
     def guess_can_open(self, filename_or_obj):
-        """Conservative heuristic for xarray's engine auto-discovery."""
-        if not isinstance(filename_or_obj, str):
+        """Whether xarray should pick this engine when none is named.
+
+        Deliberately narrow. Only strings in a form that no other engine
+        understands are considered: GDAL virtual file systems
+        (``/vsicurl/...``), ``vrt://`` connection strings and
+        driver-prefixed strings (``ZARR:"..."``, ``NETCDF:"...":var``).
+        Ordinary file paths and URLs are never claimed, whatever GDAL could
+        do with them: xarray tries this engine before its zarr engine,
+        kerchunk and rioxarray's rasterio engine, so claiming ``store.zarr``
+        or ``image.tif`` would take those files away from the engine the
+        user expects, and claiming ``file.nc`` when no netCDF engine is
+        installed would hide xarray's missing-dependency error. Pass
+        ``engine="gdalxarray"`` to open such sources.
+
+        A string in one of those forms is claimed only if it opens the way
+        ``open_dataset`` opens it by default, with the multidim API, so a
+        claimed source is one the default open can read.
+        """
+        if not _is_gdal_specific_dsn(filename_or_obj):
             return False
         try:
-            ds = gdal.Open(_expand_tilde(filename_or_obj), gdal.GA_ReadOnly)
+            ds = gdal.OpenEx(filename_or_obj, gdal.OF_MULTIDIM_RASTER | gdal.GA_ReadOnly)
+            # Some classic-only sources (vrt:// strings) open under the
+            # multidim flag but have no root group, and the default open
+            # cannot read them.
+            return ds is not None and ds.GetRootGroup() is not None
         except Exception:
             return False
-        if ds is None:
-            return False
-        ds = None
-        return True
