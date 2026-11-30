@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Web map tiles and coverages as lazy arrays, warped on read onto the grid you want.">
+
+<title>Tile services: XYZ, WMTS and WCS – gdalxarray</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-33269adcf1721b81efc5ea7fcfe7f0ee.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-dark-5a2acb6f4ed5aeb23a104ba421924b87.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-33269adcf1721b81efc5ea7fcfe7f0ee.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-e742c6c06ae6b4ba3f1c773cb8d65d5b.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-613e4b25e186482b5542cfe9078aee9c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-e742c6c06ae6b4ba3f1c773cb8d65d5b.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../styles.css">
+</head>
+
+<body class="nav-fixed quarto-light"><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+      // Hack to workaround the fact that safari doesn't
+      // properly recolor the scrollbar when toggling (#1455)
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        window.scrollTo(0, 1);
+        setTimeout(() => {
+          window.scrollTo(0, 0);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../index.html">
+    <span class="navbar-title">gdalxarray</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../index.html"> 
+<span class="menu-text">Get started</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../install.html"> 
+<span class="menu-text">Install</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../guide/index.html"> 
+<span class="menu-text">Guide</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../gallery/index.html"> 
+<span class="menu-text">Gallery</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../stores.html"> 
+<span class="menu-text">Stores</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../reference/index.html"> 
+<span class="menu-text">Reference</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../changelog.html"> 
+<span class="menu-text">Changelog</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/hypertidy/gdalxarray"> <i class="bi bi-github" role="img">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <a href="" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode"><i class="bi"></i></a>
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#the-whole-world-as-one-lazy-array" id="toc-the-whole-world-as-one-lazy-array" class="nav-link active" data-scroll-target="#the-whole-world-as-one-lazy-array">The whole world as one lazy array</a></li>
+  <li><a href="#london-on-british-national-grid" id="toc-london-on-british-national-grid" class="nav-link" data-scroll-target="#london-on-british-national-grid">London on British National Grid</a></li>
+  <li><a href="#the-resolution-picks-the-zoom" id="toc-the-resolution-picks-the-zoom" class="nav-link" data-scroll-target="#the-resolution-picks-the-zoom">The resolution picks the zoom</a></li>
+  <li><a href="#chips-on-their-local-utm-zone" id="toc-chips-on-their-local-utm-zone" class="nav-link" data-scroll-target="#chips-on-their-local-utm-zone">Chips on their local UTM zone</a></li>
+  <li><a href="#a-wmts-on-its-own-tile-matrix" id="toc-a-wmts-on-its-own-tile-matrix" class="nav-link" data-scroll-target="#a-wmts-on-its-own-tile-matrix">A WMTS on its own tile matrix</a></li>
+  <li><a href="#blue-marble-onto-antarctica" id="toc-blue-marble-onto-antarctica" class="nav-link" data-scroll-target="#blue-marble-onto-antarctica">Blue Marble onto Antarctica</a></li>
+  <li><a href="#a-numerical-coverage-over-wcs" id="toc-a-numerical-coverage-over-wcs" class="nav-link" data-scroll-target="#a-numerical-coverage-over-wcs">A numerical coverage over WCS</a></li>
+  <li><a href="#using-a-service-politely" id="toc-using-a-service-politely" class="nav-link" data-scroll-target="#using-a-service-politely">Using a service politely</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/hypertidy/gdalxarray/edit/main/docs/gallery/tile-services.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/hypertidy/gdalxarray/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/hypertidy/gdalxarray/blob/main/docs/gallery/tile-services.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Tile services: XYZ, WMTS and WCS</h1>
+  <div class="quarto-categories">
+    <div class="quarto-category">XYZ</div>
+    <div class="quarto-category">WMTS</div>
+    <div class="quarto-category">WCS</div>
+    <div class="quarto-category">warp</div>
+    <div class="quarto-category">classic</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Web map tiles and coverages as lazy arrays, warped on read onto the grid you want.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>GDAL reads tile services through its WMS, WMTS and WCS drivers. To GDAL a tile service is just a raster, with its zoom levels as overviews. gdalxarray opens it like any other raster, and <code>gdalxarray.warp()</code> puts it on any grid: any CRS, any extent, any resolution. The warp reads only the tiles under the output, from the zoom level that matches the output resolution.</p>
+<p>An XYZ service needs only a short XML description: the URL template, the extent of zoom 0, the deepest zoom, and some rules for using the service politely.</p>
+<div id="fe7e45bb" class="cell" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>OSM <span class="op">=</span> <span class="st">"""&lt;GDAL_WMS&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Service name="TMS"&gt;&lt;ServerUrl&gt;https://tile.openstreetmap.org/$</span><span class="sc">{z}</span><span class="st">/$</span><span class="sc">{x}</span><span class="st">/$</span><span class="sc">{y}</span><span class="st">.png&lt;/ServerUrl&gt;&lt;/Service&gt;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;DataWindow&gt;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;UpperLeftX&gt;-20037508.34&lt;/UpperLeftX&gt;&lt;UpperLeftY&gt;20037508.34&lt;/UpperLeftY&gt;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;LowerRightX&gt;20037508.34&lt;/LowerRightX&gt;&lt;LowerRightY&gt;-20037508.34&lt;/LowerRightY&gt;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;TileLevel&gt;19&lt;/TileLevel&gt;&lt;TileCountX&gt;1&lt;/TileCountX&gt;&lt;TileCountY&gt;1&lt;/TileCountY&gt;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;YOrigin&gt;top&lt;/YOrigin&gt;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;/DataWindow&gt;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Projection&gt;EPSG:3857&lt;/Projection&gt;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;BlockSizeX&gt;256&lt;/BlockSizeX&gt;&lt;BlockSizeY&gt;256&lt;/BlockSizeY&gt;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;BandsCount&gt;3&lt;/BandsCount&gt;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;UserAgent&gt;gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)&lt;/UserAgent&gt;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;MaxConnections&gt;2&lt;/MaxConnections&gt;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Cache&gt;&lt;Path&gt;_tilecache/osm&lt;/Path&gt;&lt;/Cache&gt;</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="st">&lt;/GDAL_WMS&gt;"""</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p><code>UserAgent</code> and <code>MaxConnections</code> follow the OpenStreetMap tile usage policy. <code>Cache</code> keeps every tile on disk, so a later read of the same area makes no requests.</p>
+<section id="the-whole-world-as-one-lazy-array" class="level2">
+<h2 class="anchored" data-anchor-id="the-whole-world-as-one-lazy-array">The whole world as one lazy array</h2>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Live: OpenStreetMap standard tiles as a GDAL WMS (TMS) description
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>Address: <code>&lt;GDAL_WMS&gt; &lt;Service name="TMS"&gt;&lt;ServerUrl&gt;https://tile.openstreetmap.org/${z}/${x}/${y}.png&lt;/ServerUrl&gt;&lt;/Service&gt; &lt;DataWindow&gt;   &lt;UpperLeftX&gt;-20037508.34&lt;/UpperLeftX&gt;&lt;UpperLeftY&gt;20037508.34&lt;/UpperLeftY&gt;   &lt;LowerRightX&gt;20037508.34&lt;/LowerRightX&gt;&lt;LowerRightY&gt;-20037508.34&lt;/LowerRightY&gt;   &lt;TileLevel&gt;19&lt;/TileLevel&gt;&lt;TileCountX&gt;1&lt;/TileCountX&gt;&lt;TileCountY&gt;1&lt;/TileCountY&gt;   &lt;YOrigin&gt;top&lt;/YOrigin&gt; &lt;/DataWindow&gt; &lt;Projection&gt;EPSG:3857&lt;/Projection&gt; &lt;BlockSizeX&gt;256&lt;/BlockSizeX&gt;&lt;BlockSizeY&gt;256&lt;/BlockSizeY&gt; &lt;BandsCount&gt;3&lt;/BandsCount&gt; &lt;UserAgent&gt;gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)&lt;/UserAgent&gt; &lt;MaxConnections&gt;2&lt;/MaxConnections&gt; &lt;Cache&gt;&lt;Path&gt;_tilecache/osm&lt;/Path&gt;&lt;/Cache&gt; &lt;/GDAL_WMS&gt;</code></li>
+<li>Provider: OpenStreetMap Foundation</li>
+<li>Permanent: an archive the provider commits to keeping.</li>
+<li>Status: answered the store check at 2026-11-30 01:21 UTC.</li>
+</ul>
+</div>
+</div>
+</div>
+<p>Opening the service reads nothing over the network. At zoom 19 the world is 134 million pixels on a side. The x and y coordinates are an affine index, not arrays, so even at that size the open is instant.</p>
+<div id="b250773f" class="cell" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"osm-xyz"</span>):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    world <span class="op">=</span> xr.open_dataset(OSM, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(world.shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>(3, 134217728, 134217728)</code></pre>
+</div>
+</div>
+<p>Don’t pass <code>chunks={}</code> to a raster this size: dask would try to plan one task per tile, for every tile on Earth. Select a window first, or warp.</p>
+</section>
+<section id="london-on-british-national-grid" class="level2">
+<h2 class="anchored" data-anchor-id="london-on-british-national-grid">London on British National Grid</h2>
+<p>The tiles are Web Mercator. The warp below puts them on the Ordnance Survey grid, at a whole-metre extent and 1 m pixels, in one step.</p>
+<div id="eac3e02b" class="cell" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"osm-xyz"</span>):</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> gdalxarray.warp(OSM, crs<span class="op">=</span><span class="st">"EPSG:27700"</span>, bbox<span class="op">=</span>(<span class="dv">529800</span>, <span class="dv">179200</span>, <span class="dv">530600</span>, <span class="dv">179800</span>),</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>                          resolution<span class="op">=</span><span class="dv">1</span>, resampling<span class="op">=</span><span class="st">"bilinear"</span>)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    bng <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(bng.shape, <span class="bu">float</span>(bng.x[<span class="dv">0</span>]), <span class="bu">float</span>(bng.y[<span class="dv">0</span>]))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">6</span>))</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    bng.plot.imshow(ax<span class="op">=</span>ax, rgb<span class="op">=</span><span class="st">"band"</span>)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>(3, 600, 800) 529800.5 179799.5</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-7-output-2.png" class="img-fluid figure-img"></p>
+<figcaption>OpenStreetMap around Westminster, warped from Web Mercator tiles to EPSG:27700 at 1 m. Map data (c) OpenStreetMap contributors.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>The first pixel centre is half a metre in from the corner you asked for. Nothing was snapped to the tile grid.</p>
+</section>
+<section id="the-resolution-picks-the-zoom" class="level2">
+<h2 class="anchored" data-anchor-id="the-resolution-picks-the-zoom">The resolution picks the zoom</h2>
+<p>The same source, at 200 m over south-east England. GDAL chooses the overview, that is the zoom level, that fits the output resolution. It fetches a handful of zoom 9 or 10 tiles, not thousands at zoom 19.</p>
+<div id="84b0c21f" class="cell" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"osm-xyz"</span>):</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> gdalxarray.warp(OSM, crs<span class="op">=</span><span class="st">"EPSG:27700"</span>, bbox<span class="op">=</span>(<span class="dv">450000</span>, <span class="dv">100000</span>, <span class="dv">650000</span>, <span class="dv">230000</span>),</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                          resolution<span class="op">=</span><span class="dv">200</span>, resampling<span class="op">=</span><span class="st">"average"</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    se <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">5.5</span>))</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    se.plot.imshow(ax<span class="op">=</span>ax, rgb<span class="op">=</span><span class="st">"band"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-8-output-1.png" class="img-fluid figure-img"></p>
+<figcaption>The same OSM source at 200 m on EPSG:27700. Map data (c) OpenStreetMap contributors.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="chips-on-their-local-utm-zone" class="level2">
+<h2 class="anchored" data-anchor-id="chips-on-their-local-utm-zone">Chips on their local UTM zone</h2>
+<p>For sample chips, each site can have its own grid. Here each one is in its own UTM zone, centred on whole 10 m, from the one source:</p>
+<div id="11e17f1d" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"osm-xyz"</span>):</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    sites <span class="op">=</span> {<span class="st">"Hobart"</span>: (<span class="fl">147.33</span>, <span class="op">-</span><span class="fl">42.88</span>), <span class="st">"Oslo"</span>: (<span class="fl">10.75</span>, <span class="fl">59.91</span>),</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>             <span class="st">"Quito"</span>: (<span class="op">-</span><span class="fl">78.47</span>, <span class="op">-</span><span class="fl">0.18</span>), <span class="st">"Anchorage"</span>: (<span class="op">-</span><span class="fl">149.90</span>, <span class="fl">61.22</span>)}</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>    fig, axs <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">4</span>, figsize<span class="op">=</span>(<span class="dv">12</span>, <span class="fl">3.4</span>), layout<span class="op">=</span><span class="st">"constrained"</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> ax, (name, (lon, lat)) <span class="kw">in</span> <span class="bu">zip</span>(axs, sites.items()):</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>        epsg <span class="op">=</span> (<span class="dv">32700</span> <span class="cf">if</span> lat <span class="op">&lt;</span> <span class="dv">0</span> <span class="cf">else</span> <span class="dv">32600</span>) <span class="op">+</span> <span class="bu">int</span>((lon <span class="op">+</span> <span class="dv">180</span>) <span class="op">//</span> <span class="dv">6</span>) <span class="op">+</span> <span class="dv">1</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>        cx, cy <span class="op">=</span> Transformer.from_crs(<span class="dv">4326</span>, epsg, always_xy<span class="op">=</span><span class="va">True</span>).transform(lon, lat)</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        cx, cy <span class="op">=</span> <span class="bu">round</span>(cx, <span class="op">-</span><span class="dv">1</span>), <span class="bu">round</span>(cy, <span class="op">-</span><span class="dv">1</span>)</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>        rec <span class="op">=</span> gdalxarray.warp(OSM, crs<span class="op">=</span><span class="ss">f"EPSG:</span><span class="sc">{</span>epsg<span class="sc">}</span><span class="ss">"</span>, resolution<span class="op">=</span><span class="dv">10</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>                              bbox<span class="op">=</span>(cx <span class="op">-</span> <span class="dv">1280</span>, cy <span class="op">-</span> <span class="dv">1280</span>, cx <span class="op">+</span> <span class="dv">1280</span>, cy <span class="op">+</span> <span class="dv">1280</span>))</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>        chip <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>        chip.plot.imshow(ax<span class="op">=</span>ax, rgb<span class="op">=</span><span class="st">"band"</span>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>        ax.set_title(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">, EPSG:</span><span class="sc">{</span>epsg<span class="sc">}</span><span class="ss">"</span>)<span class="op">;</span> ax.set_aspect(<span class="st">"equal"</span>)<span class="op">;</span> ax.set_axis_off()</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-9-output-1.png" class="img-fluid figure-img"></p>
+<figcaption>2.56 km chips at 10 m, each in its own UTM zone. Map data (c) OpenStreetMap contributors.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>Each recipe is a VRT string. Save it next to the chip, and the chip can be rebuilt from its source exactly, or rebuilt later at another resolution.</p>
+</section>
+<section id="a-wmts-on-its-own-tile-matrix" class="level2">
+<h2 class="anchored" data-anchor-id="a-wmts-on-its-own-tile-matrix">A WMTS on its own tile matrix</h2>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-2-contents" aria-controls="callout-2" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Live: Kartverket topographic WMTS, UTM 33N tile matrix
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-2" class="callout-2-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>Address: <code>WMTS:https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml,layer=topo,tilematrixset=utm33n</code></li>
+<li>Provider: Kartverket (Norwegian Mapping Authority)</li>
+<li>Permanent: an archive the provider commits to keeping.</li>
+<li>Status: answered the store check at 2026-11-30 01:21 UTC.</li>
+</ul>
+</div>
+</div>
+</div>
+<p>The <code>WMTS:</code> prefix reads the capabilities document and opens one layer on one tile matrix set. The Norwegian topographic cache is published on UTM zone 33N, but Bergen is in zone 32. The warp moves it there:</p>
+<div id="4a4f33b6" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>dsn <span class="op">=</span> <span class="st">"WMTS:https://cache.kartverket.no/v1/wmts/1.0.0/WMTSCapabilities.xml,layer=topo,tilematrixset=utm33n"</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"kartverket-wmts"</span>):</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    topo <span class="op">=</span> xr.open_dataset(dsn, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(topo.shape)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    cx, cy <span class="op">=</span> Transformer.from_crs(<span class="dv">4326</span>, <span class="dv">32632</span>, always_xy<span class="op">=</span><span class="va">True</span>).transform(<span class="fl">5.324</span>, <span class="fl">60.393</span>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>    cx, cy <span class="op">=</span> <span class="bu">round</span>(cx, <span class="op">-</span><span class="dv">2</span>), <span class="bu">round</span>(cy, <span class="op">-</span><span class="dv">2</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> gdalxarray.warp(dsn, crs<span class="op">=</span><span class="st">"EPSG:32632"</span>, resolution<span class="op">=</span><span class="dv">2</span>,</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>                          bbox<span class="op">=</span>(cx <span class="op">-</span> <span class="dv">1500</span>, cy <span class="op">-</span> <span class="dv">1000</span>, cx <span class="op">+</span> <span class="dv">1500</span>, cy <span class="op">+</span> <span class="dv">1000</span>))</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    bergen <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="fl">5.5</span>))</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>    bergen.isel(band<span class="op">=</span><span class="bu">slice</span>(<span class="dv">0</span>, <span class="dv">3</span>)).plot.imshow(ax<span class="op">=</span>ax, rgb<span class="op">=</span><span class="st">"band"</span>)</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>    ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>(4, 19122340, 20277434)</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-11-output-2.png" class="img-fluid figure-img"></p>
+<figcaption>Kartverket topographic map of central Bergen, from its UTM 33N tile matrix to UTM 32N at 2 m. (c) Kartverket, CC BY 4.0.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="blue-marble-onto-antarctica" class="level2">
+<h2 class="anchored" data-anchor-id="blue-marble-onto-antarctica">Blue Marble onto Antarctica</h2>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-3-contents" aria-controls="callout-3" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Live: NASA GIBS Blue Marble Next Generation, geographic tile matrix
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-3" class="callout-3-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>Address: <code>&lt;GDAL_WMS&gt; &lt;Service name="TMS"&gt;&lt;ServerUrl&gt;https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/${z}/${y}/${x}.jpeg&lt;/ServerUrl&gt;&lt;/Service&gt; &lt;DataWindow&gt;   &lt;UpperLeftX&gt;-180.0&lt;/UpperLeftX&gt;&lt;UpperLeftY&gt;90&lt;/UpperLeftY&gt;   &lt;LowerRightX&gt;396.0&lt;/LowerRightX&gt;&lt;LowerRightY&gt;-198&lt;/LowerRightY&gt;   &lt;TileLevel&gt;8&lt;/TileLevel&gt;&lt;TileCountX&gt;2&lt;/TileCountX&gt;&lt;TileCountY&gt;1&lt;/TileCountY&gt;   &lt;YOrigin&gt;top&lt;/YOrigin&gt; &lt;/DataWindow&gt; &lt;Projection&gt;EPSG:4326&lt;/Projection&gt; &lt;BlockSizeX&gt;512&lt;/BlockSizeX&gt;&lt;BlockSizeY&gt;512&lt;/BlockSizeY&gt; &lt;BandsCount&gt;3&lt;/BandsCount&gt; &lt;ZeroBlockHttpCodes&gt;400,404&lt;/ZeroBlockHttpCodes&gt; &lt;UserAgent&gt;gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)&lt;/UserAgent&gt; &lt;Cache&gt;&lt;Path&gt;_tilecache/gibs&lt;/Path&gt;&lt;/Cache&gt; &lt;/GDAL_WMS&gt;</code></li>
+<li>Provider: NASA GIBS</li>
+<li>Permanent: an archive the provider commits to keeping.</li>
+<li>Status: answered the store check at 2026-11-30 01:21 UTC.</li>
+</ul>
+</div>
+</div>
+</div>
+<p>NASA GIBS publishes each layer in several projections. Its geographic tile matrix has two 512-pixel tiles at zoom 0. Warping it to polar stereographic gives a map with no Web Mercator cut-off at 85 degrees.</p>
+<div id="70bf9dc6" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>GIBS <span class="op">=</span> <span class="st">"""&lt;GDAL_WMS&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Service name="TMS"&gt;&lt;ServerUrl&gt;https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/$</span><span class="sc">{z}</span><span class="st">/$</span><span class="sc">{y}</span><span class="st">/$</span><span class="sc">{x}</span><span class="st">.jpeg&lt;/ServerUrl&gt;&lt;/Service&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;DataWindow&gt;</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;UpperLeftX&gt;-180.0&lt;/UpperLeftX&gt;&lt;UpperLeftY&gt;90&lt;/UpperLeftY&gt;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;LowerRightX&gt;396.0&lt;/LowerRightX&gt;&lt;LowerRightY&gt;-198&lt;/LowerRightY&gt;</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;TileLevel&gt;8&lt;/TileLevel&gt;&lt;TileCountX&gt;2&lt;/TileCountX&gt;&lt;TileCountY&gt;1&lt;/TileCountY&gt;</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="st">    &lt;YOrigin&gt;top&lt;/YOrigin&gt;</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;/DataWindow&gt;</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Projection&gt;EPSG:4326&lt;/Projection&gt;</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;BlockSizeX&gt;512&lt;/BlockSizeX&gt;&lt;BlockSizeY&gt;512&lt;/BlockSizeY&gt;</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;BandsCount&gt;3&lt;/BandsCount&gt;</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;ZeroBlockHttpCodes&gt;400,404&lt;/ZeroBlockHttpCodes&gt;</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;UserAgent&gt;gdalxarray-docs (+https://github.com/hypertidy/gdalxarray)&lt;/UserAgent&gt;</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;Cache&gt;&lt;Path&gt;_tilecache/gibs&lt;/Path&gt;&lt;/Cache&gt;</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="st">&lt;/GDAL_WMS&gt;"""</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="5e990162" class="cell" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"gibs-bluemarble-4326"</span>):</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> gdalxarray.warp(GIBS, crs<span class="op">=</span><span class="st">"EPSG:3031"</span>, bbox<span class="op">=</span>(<span class="op">-</span><span class="fl">4e6</span>, <span class="op">-</span><span class="fl">4e6</span>, <span class="fl">4e6</span>, <span class="fl">4e6</span>),</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>                          resolution<span class="op">=</span><span class="dv">8000</span>, resampling<span class="op">=</span><span class="st">"average"</span>)</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    ant <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>]</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">7</span>))</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    ant.plot.imshow(ax<span class="op">=</span>ax, rgb<span class="op">=</span><span class="st">"band"</span>)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-error">
+<div class="ansi-escaped-output">
+<pre><span class="ansi-red-fg">---------------------------------------------------------------------------</span>
+<span class="ansi-red-fg">RuntimeError</span>                              Traceback (most recent call last)
+<span class="ansi-cyan-fg">Cell</span><span class="ansi-cyan-fg"> </span><span class="ansi-green-fg">In[15]</span><span class="ansi-green-fg">, line 6</span>
+<span class="ansi-green-fg">      2</span>     rec = gdalxarray.warp(GIBS, crs="EPSG:3031", bbox=(-4e6, -4e6, 4e6, 4e6),
+<span class="ansi-green-fg">      3</span>                           resolution=<span class="ansi-green-fg">8000</span>, resampling=<span class="ansi-yellow-fg">"average"</span>)
+<span class="ansi-green-fg">      4</span>     ant = xr.open_dataset(rec, engine=<span class="ansi-yellow-fg">"gdalxarray"</span>, multidim=<span style="font-weight:bold;color:rgb(0,135,0)">False</span>)[<span class="ansi-yellow-fg">"band_data"</span>]
+<span class="ansi-green-fg">      5</span>     fig, ax = plt.subplots(figsize=(<span class="ansi-green-fg">7</span>, <span class="ansi-green-fg">7</span>))
+<span class="ansi-green-fg">----&gt; </span><span class="ansi-green-fg">6</span>     ant.plot.imshow(ax=ax, rgb=<span class="ansi-yellow-fg">"band"</span>)
+<span class="ansi-green-fg">      7</span>     ax.set_aspect(<span class="ansi-yellow-fg">"equal"</span>)
+<span class="ansi-green-fg">      8</span>     plt.show()
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/plot/accessor.py:421</span>, in <span class="ansi-cyan-fg">DataArrayPlotAccessor.imshow</span><span class="ansi-blue-fg">(self, *args, **kwargs)</span>
+<span class="ansi-green-fg">    419</span> <span style="color:rgb(175,0,255)">@functools</span>.wraps(dataarray_plot.imshow, assigned=(<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">__doc__</span><span class="ansi-yellow-fg">"</span>,))
+<span class="ansi-green-fg">    420</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">imshow</span>(<span style="color:rgb(0,135,0)">self</span>, *args, **kwargs) -&gt; AxesImage | FacetGrid[DataArray]:
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">421</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">dataarray_plot</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">imshow</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_da</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg">args</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg">*</span><span class="ansi-black-fg ansi-yellow-bg">kwargs</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/plot/dataarray_plot.py:1580</span>, in <span class="ansi-cyan-fg">_plot2d.&lt;locals&gt;.newplotfunc</span><span class="ansi-blue-fg">(***failed resolving arguments***)</span>
+<span class="ansi-green-fg">   1577</span> yvalnp = yval.to_numpy()
+<span class="ansi-green-fg">   1579</span> <span style="font-style:italic;color:rgb(95,135,135)"># Pass the data as a masked ndarray too</span>
+<span class="ansi-green-fg">-&gt; </span><span class="ansi-green-fg">1580</span> zval = <span class="ansi-black-fg ansi-yellow-bg">darray</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">to_masked_array</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">copy</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg ansi-bold">False</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+<span class="ansi-green-fg">   1582</span> <span style="font-style:italic;color:rgb(95,135,135)"># Replace pd.Intervals if contained in xval or yval.</span>
+<span class="ansi-green-fg">   1583</span> xplt, xlab_extra = _resolve_intervals_2dplot(xvalnp, plotfunc.<span class="ansi-blue-fg">__name__</span>)
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/core/dataarray.py:4065</span>, in <span class="ansi-cyan-fg">DataArray.to_masked_array</span><span class="ansi-blue-fg">(self, copy)</span>
+<span class="ansi-green-fg">   4051</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">to_masked_array</span>(<span style="color:rgb(0,135,0)">self</span>, copy: <span style="color:rgb(0,135,0)">bool</span> = <span style="font-weight:bold;color:rgb(0,135,0)">True</span>) -&gt; np.ma.MaskedArray:
+<span class="ansi-green-fg">   4052</span> <span style="color:rgb(188,188,188)">    </span><span style="font-style:italic" class="ansi-yellow-fg">"""Convert this array into a numpy.ma.MaskedArray</span>
+<span class="ansi-green-fg">   4053</span> 
+<span class="ansi-green-fg">   4054</span> <span style="font-style:italic" class="ansi-yellow-fg">    Parameters</span>
+<span class="ansi-green-fg">   (...)</span><span class="ansi-green-fg">   4063</span> <span style="font-style:italic" class="ansi-yellow-fg">        Masked where invalid values (nan or inf) occur.</span>
+<span class="ansi-green-fg">   4064</span> <span style="font-style:italic" class="ansi-yellow-fg">    """</span>
+<span class="ansi-green-fg">-&gt; </span><span class="ansi-green-fg">4065</span>     values = <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">to_numpy</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>  <span style="font-style:italic;color:rgb(95,135,135)"># only compute lazy arrays once</span>
+<span class="ansi-green-fg">   4066</span>     isnull = pd.isnull(values)
+<span class="ansi-green-fg">   4067</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> np.ma.MaskedArray(data=values, mask=isnull, copy=copy)
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/core/dataarray.py:820</span>, in <span class="ansi-cyan-fg">DataArray.to_numpy</span><span class="ansi-blue-fg">(self)</span>
+<span class="ansi-green-fg">    809</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">to_numpy</span>(<span style="color:rgb(0,135,0)">self</span>) -&gt; np.ndarray:
+<span class="ansi-green-fg">    810</span> <span style="color:rgb(188,188,188)">    </span><span style="font-style:italic" class="ansi-yellow-fg">"""</span>
+<span class="ansi-green-fg">    811</span> <span style="font-style:italic" class="ansi-yellow-fg">    Coerces wrapped data to numpy and returns a numpy.ndarray.</span>
+<span class="ansi-green-fg">    812</span> 
+<span class="ansi-green-fg">   (...)</span><span class="ansi-green-fg">    818</span> <span style="font-style:italic" class="ansi-yellow-fg">    DataArray.data</span>
+<span class="ansi-green-fg">    819</span> <span style="font-style:italic" class="ansi-yellow-fg">    """</span>
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">820</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">variable</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">to_numpy</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/namedarray/core.py:869</span>, in <span class="ansi-cyan-fg">NamedArray.to_numpy</span><span class="ansi-blue-fg">(self)</span>
+<span class="ansi-green-fg">    867</span> <span style="font-style:italic" class="ansi-yellow-fg">"""Coerces wrapped data to numpy and returns a numpy.ndarray"""</span>
+<span class="ansi-green-fg">    868</span> <span style="font-style:italic;color:rgb(95,135,135)"># TODO an entrypoint so array libraries can choose coercion method?</span>
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">869</span> <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">to_numpy</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_data</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/namedarray/pycompat.py:112</span>, in <span class="ansi-cyan-fg">to_numpy</span><span class="ansi-blue-fg">(data, **kwargs)</span>
+<span class="ansi-green-fg">    109</span>     <span style="font-weight:bold;color:rgb(0,135,0)">pass</span>
+<span class="ansi-green-fg">    111</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="color:rgb(0,135,0)">isinstance</span>(data, ExplicitlyIndexed):
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">112</span>     data = <span class="ansi-black-fg ansi-yellow-bg">data</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">get_duck_array</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">)</span>  <span style="font-style:italic;color:rgb(95,135,135)"># type: ignore[no-untyped-call]</span>
+<span class="ansi-green-fg">    114</span> <span style="font-style:italic;color:rgb(95,135,135)"># TODO first attempt to call .to_numpy() once some libraries implement it</span>
+<span class="ansi-green-fg">    115</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> is_chunked_array(data):
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/core/indexing.py:852</span>, in <span class="ansi-cyan-fg">LazilyVectorizedIndexedArray.get_duck_array</span><span class="ansi-blue-fg">(self)</span>
+<span class="ansi-green-fg">    849</span> <span style="font-weight:bold;color:rgb(0,135,0)">from</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg ansi-bold">xarray</span><span class="ansi-blue-fg ansi-bold">.</span><span class="ansi-blue-fg ansi-bold">backends</span><span class="ansi-blue-fg ansi-bold">.</span><span class="ansi-blue-fg ansi-bold">common</span><span style="color:rgb(188,188,188)"> </span><span style="font-weight:bold;color:rgb(0,135,0)">import</span> BackendArray
+<span class="ansi-green-fg">    851</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="color:rgb(0,135,0)">isinstance</span>(<span style="color:rgb(0,135,0)">self</span>.array, BackendArray):
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">852</span>     array = <span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">array</span><span class="ansi-black-fg ansi-yellow-bg">[</span><span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">key</span><span class="ansi-black-fg ansi-yellow-bg">]</span>
+<span class="ansi-green-fg">    853</span> <span style="font-weight:bold;color:rgb(0,135,0)">else</span>:
+<span class="ansi-green-fg">    854</span>     array = apply_indexer(<span style="color:rgb(0,135,0)">self</span>.array, <span style="color:rgb(0,135,0)">self</span>.key)
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/__w/gdalxarray/gdalxarray/gdalxarray/backend.py:579</span>, in <span class="ansi-cyan-fg">GDALMultiBandArray.__getitem__</span><span class="ansi-blue-fg">(self, key)</span>
+<span class="ansi-green-fg">    577</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="font-weight:bold;color:rgb(175,0,255)">not</span> <span style="color:rgb(0,135,0)">isinstance</span>(key, indexing.ExplicitIndexer):
+<span class="ansi-green-fg">    578</span>     key = indexing.BasicIndexer(key <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span style="color:rgb(0,135,0)">isinstance</span>(key, <span style="color:rgb(0,135,0)">tuple</span>) <span style="font-weight:bold;color:rgb(0,135,0)">else</span> (key,))
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">579</span> <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">indexing</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">explicit_indexing_adapter</span><span class="ansi-black-fg ansi-yellow-bg">(</span>
+<span class="ansi-green-fg">    580</span> <span class="ansi-black-fg ansi-yellow-bg">    </span><span class="ansi-black-fg ansi-yellow-bg">key</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    581</span> <span class="ansi-black-fg ansi-yellow-bg">    </span><span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">shape</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    582</span> <span class="ansi-black-fg ansi-yellow-bg">    </span><span class="ansi-black-fg ansi-yellow-bg">indexing</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">IndexingSupport</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">BASIC</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    583</span> <span class="ansi-black-fg ansi-yellow-bg">    </span><span class="ansi-black-fg ansi-yellow-bg">self</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">_raw_indexing_method</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    584</span> <span class="ansi-black-fg ansi-yellow-bg">)</span>
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/xarray/core/indexing.py:1162</span>, in <span class="ansi-cyan-fg">explicit_indexing_adapter</span><span class="ansi-blue-fg">(key, shape, indexing_support, raw_indexing_method)</span>
+<span class="ansi-green-fg">   1140</span> <span style="font-style:italic" class="ansi-yellow-fg">"""Support explicit indexing by delegating to a raw indexing method.</span>
+<span class="ansi-green-fg">   1141</span> 
+<span class="ansi-green-fg">   1142</span> <span style="font-style:italic" class="ansi-yellow-fg">Outer and/or vectorized indexers are supported by indexing a second time</span>
+<span class="ansi-green-fg">   (...)</span><span class="ansi-green-fg">   1159</span> <span style="font-style:italic" class="ansi-yellow-fg">Indexing result, in the form of a duck numpy-array.</span>
+<span class="ansi-green-fg">   1160</span> <span style="font-style:italic" class="ansi-yellow-fg">"""</span>
+<span class="ansi-green-fg">   1161</span> raw_key, numpy_indices = decompose_indexer(key, shape, indexing_support)
+<span class="ansi-green-fg">-&gt; </span><span class="ansi-green-fg">1162</span> result = <span class="ansi-black-fg ansi-yellow-bg">raw_indexing_method</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">raw_key</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">tuple</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+<span class="ansi-green-fg">   1163</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> numpy_indices.tuple:
+<span class="ansi-green-fg">   1164</span>     <span style="font-style:italic;color:rgb(95,135,135)"># index the loaded duck array</span>
+<span class="ansi-green-fg">   1165</span>     indexable = as_indexable(result)
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/__w/gdalxarray/gdalxarray/gdalxarray/backend.py:647</span>, in <span class="ansi-cyan-fg">GDALMultiBandArray._raw_indexing_method</span><span class="ansi-blue-fg">(self, key)</span>
+<span class="ansi-green-fg">    645</span> <span style="font-weight:bold;color:rgb(0,135,0)">with</span> _gdal_config_context(<span style="color:rgb(0,135,0)">self</span>._config_options):
+<span class="ansi-green-fg">    646</span>     ds = <span style="color:rgb(0,135,0)">self</span>._get_dataset()
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">647</span>     data = <span class="ansi-black-fg ansi-yellow-bg">ds</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">ReadAsArray</span><span class="ansi-black-fg ansi-yellow-bg">(</span>
+<span class="ansi-green-fg">    648</span> <span class="ansi-black-fg ansi-yellow-bg">        </span><span class="ansi-black-fg ansi-yellow-bg">xoff</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg">x0</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    649</span> <span class="ansi-black-fg ansi-yellow-bg">        </span><span class="ansi-black-fg ansi-yellow-bg">yoff</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg">y0</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    650</span> <span class="ansi-black-fg ansi-yellow-bg">        </span><span class="ansi-black-fg ansi-yellow-bg">xsize</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg">nx</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    651</span> <span class="ansi-black-fg ansi-yellow-bg">        </span><span class="ansi-black-fg ansi-yellow-bg">ysize</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg">ny</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    652</span> <span class="ansi-black-fg ansi-yellow-bg">        </span><span class="ansi-black-fg ansi-yellow-bg">band_list</span><span class="ansi-black-fg ansi-yellow-bg">=</span><span class="ansi-black-fg ansi-yellow-bg">band_list</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    653</span> <span class="ansi-black-fg ansi-yellow-bg">    </span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+<span class="ansi-green-fg">    655</span> <span style="font-style:italic;color:rgb(95,135,135)"># ReadAsArray returns 2D for a single band, 3D for multiple - normalise</span>
+<span class="ansi-green-fg">    656</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> data.ndim == <span class="ansi-green-fg">2</span>:
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/osgeo/gdal.py:6695</span>, in <span class="ansi-cyan-fg">Dataset.ReadAsArray</span><span class="ansi-blue-fg">(self, xoff, yoff, xsize, ysize, buf_obj, buf_xsize, buf_ysize, buf_type, resample_alg, operate_in_buf_type, callback, callback_data, interleave, band_list)</span>
+<span class="ansi-green-fg">   6691</span>                 [<span class="ansi-green-fg">12</span>, <span class="ansi-green-fg">13</span>, <span class="ansi-green-fg">14</span>, <span class="ansi-green-fg">15</span>]]], dtype=uint8)
+<span class="ansi-green-fg">   6692</span>         """
+<span class="ansi-green-fg">   6693</span> 
+<span class="ansi-green-fg">   6694</span>         <span style="font-weight:bold;color:rgb(0,135,0)">from</span> osgeo <span style="font-weight:bold;color:rgb(0,135,0)">import</span> gdal_array
+<span class="ansi-green-fg">-&gt; </span><span class="ansi-green-fg">6695</span>         return gdal_array.DatasetReadAsArray(self, xoff, yoff, xsize, ysize, buf_obj,
+<span class="ansi-green-fg">   6696</span>                                               buf_xsize, buf_ysize, buf_type,
+<span class="ansi-green-fg">   6697</span>                                               resample_alg=resample_alg,
+<span class="ansi-green-fg">   6698</span>                                               operate_in_buf_type=operate_in_buf_type,
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/osgeo/gdal_array.py:508</span>, in <span class="ansi-cyan-fg">DatasetReadAsArray</span><span class="ansi-blue-fg">(ds, xoff, yoff, win_xsize, win_ysize, buf_obj, buf_xsize, buf_ysize, buf_type, resample_alg, operate_in_buf_type, callback, callback_data, interleave, band_list)</span>
+<span class="ansi-green-fg">    505</span>         <span style="font-weight:bold;color:rgb(0,135,0)">raise</span> <span style="font-weight:bold;color:rgb(215,95,95)">ValueError</span>(<span class="ansi-yellow-fg">"</span><span class="ansi-yellow-fg">Specified buf_type not consistent with array type</span><span class="ansi-yellow-fg">"</span>)
+<span class="ansi-green-fg">    506</span>     buf_type = datatype
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">508</span> <span style="font-weight:bold;color:rgb(0,135,0)">if</span> <span class="ansi-black-fg ansi-yellow-bg">DatasetIONumPy</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">ds</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">0</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">xoff</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">yoff</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">win_xsize</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">win_ysize</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    509</span> <span class="ansi-black-fg ansi-yellow-bg">                  </span><span class="ansi-black-fg ansi-yellow-bg">buf_obj</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">buf_type</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">resample_alg</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    510</span> <span class="ansi-black-fg ansi-yellow-bg">                  </span><span class="ansi-black-fg ansi-yellow-bg">operate_in_buf_type</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    511</span> <span class="ansi-black-fg ansi-yellow-bg">                  </span><span class="ansi-black-fg ansi-yellow-bg">callback</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">callback_data</span><span class="ansi-black-fg ansi-yellow-bg">,</span>
+<span class="ansi-green-fg">    512</span> <span class="ansi-black-fg ansi-yellow-bg">                  </span><span class="ansi-black-fg ansi-yellow-bg">interleave</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">band_list</span><span class="ansi-black-fg ansi-yellow-bg">)</span> != <span class="ansi-green-fg">0</span>:
+<span class="ansi-green-fg">    513</span>     _RaiseException()
+<span class="ansi-green-fg">    514</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span style="font-weight:bold;color:rgb(0,135,0)">None</span>
+
+<span class="ansi-cyan-fg">File </span><span class="ansi-green-fg">/opt/gdal-py/lib/python3.14/site-packages/osgeo/gdal_array.py:270</span>, in <span class="ansi-cyan-fg">DatasetIONumPy</span><span class="ansi-blue-fg">(ds, bWrite, xoff, yoff, xsize, ysize, psArray, buf_type, resample_alg, operate_in_buf_type, callback, callback_data, binterleave, band_list)</span>
+<span class="ansi-green-fg">    268</span> <span style="font-weight:bold;color:rgb(0,135,0)">def</span><span style="color:rgb(188,188,188)"> </span><span class="ansi-blue-fg">DatasetIONumPy</span>(ds, bWrite, xoff, yoff, xsize, ysize, psArray, buf_type, resample_alg, operate_in_buf_type, callback=<span class="ansi-green-fg">0</span>, callback_data=<span style="font-weight:bold;color:rgb(0,135,0)">None</span>, binterleave=<span style="font-weight:bold;color:rgb(0,135,0)">True</span>, band_list=<span class="ansi-green-fg">0</span>):
+<span class="ansi-green-fg">    269</span> <span style="color:rgb(188,188,188)">    </span><span class="ansi-yellow-fg">r</span><span style="font-style:italic" class="ansi-yellow-fg">"""DatasetIONumPy(Dataset ds, int bWrite, double xoff, double yoff, double xsize, double ysize, PyArrayObject * psArray, GDALDataType buf_type, GDALRIOResampleAlg resample_alg, int operate_in_buf_type, GDALProgressFunc callback=0, void * callback_data=None, bool binterleave=True, int band_list=0) -&gt; CPLErr"""</span>
+<span class="ansi-green-fg">--&gt; </span><span class="ansi-green-fg">270</span>     <span style="font-weight:bold;color:rgb(0,135,0)">return</span> <span class="ansi-black-fg ansi-yellow-bg">_gdal_array</span><span class="ansi-black-fg ansi-yellow-bg">.</span><span class="ansi-black-fg ansi-yellow-bg">DatasetIONumPy</span><span class="ansi-black-fg ansi-yellow-bg">(</span><span class="ansi-black-fg ansi-yellow-bg">ds</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">bWrite</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">xoff</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">yoff</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">xsize</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">ysize</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">psArray</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">buf_type</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">resample_alg</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">operate_in_buf_type</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">callback</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">callback_data</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">binterleave</span><span class="ansi-black-fg ansi-yellow-bg">,</span><span class="ansi-black-fg ansi-yellow-bg"> </span><span class="ansi-black-fg ansi-yellow-bg">band_list</span><span class="ansi-black-fg ansi-yellow-bg">)</span>
+
+<span class="ansi-red-fg">RuntimeError</span>: GDALWMS: Unable to open downloaded block.
+[...]
+May be caused by: _tilecache/gibs/39320b16299fb77e2774d1428d58ada9/1/f/1fb090ca580416f0b4e8055c1ae25f7f: No such file or directory
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: Invalid latitude
+May be caused by: PROJ: stere: I</pre>
+</div>
+</div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-16-output-2.png" class="img-fluid figure-img"></p>
+<figcaption>Blue Marble Next Generation (NASA GIBS), warped from its geographic tile matrix to EPSG:3031 at 8 km.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="a-numerical-coverage-over-wcs" class="level2">
+<h2 class="anchored" data-anchor-id="a-numerical-coverage-over-wcs">A numerical coverage over WCS</h2>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-4-contents" aria-controls="callout-4" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Live: Environment Agency LiDAR composite DTM 1 m (WCS 2.0.1)
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-4" class="callout-4-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<ul>
+<li>Address: <code>WCS:https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs?version=2.0.1&amp;coverage=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m</code></li>
+<li>Provider: Environment Agency (England)</li>
+<li>Permanent: an archive the provider commits to keeping.</li>
+<li>Status: answered the store check at 2026-11-30 01:21 UTC.</li>
+</ul>
+</div>
+</div>
+</div>
+<p>A WCS returns values, not pictures. The <code>WCS:</code> prefix opens a coverage; here it is England’s 1 m LiDAR composite terrain model. The warp puts it on a 2 m grid in the Lake District, and the result can be used for analysis (here, hillshade):</p>
+<div id="7be27f1f" class="cell" data-execution_count="17">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dsn <span class="op">=</span> (<span class="st">"WCS:https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs"</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>       <span class="st">"?version=2.0.1&amp;coverage=13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m"</span>)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> live(<span class="st">"ea-lidar-wcs"</span>):</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> gdalxarray.warp(dsn, crs<span class="op">=</span><span class="st">"EPSG:27700"</span>, bbox<span class="op">=</span>(<span class="dv">320000</span>, <span class="dv">505000</span>, <span class="dv">324000</span>, <span class="dv">509000</span>),</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>                          resolution<span class="op">=</span><span class="dv">2</span>, resampling<span class="op">=</span><span class="st">"bilinear"</span>, nodata<span class="op">=-</span><span class="dv">9999</span>)</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    dtm <span class="op">=</span> xr.open_dataset(rec, engine<span class="op">=</span><span class="st">"gdalxarray"</span>, multidim<span class="op">=</span><span class="va">False</span>)[<span class="st">"band_data"</span>].isel(band<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    dtm <span class="op">=</span> dtm.where(dtm <span class="op">&gt;</span> <span class="op">-</span><span class="dv">9999</span>)</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    dzdy, dzdx <span class="op">=</span> np.gradient(dtm.values, <span class="op">-</span><span class="fl">2.0</span>, <span class="fl">2.0</span>)          <span class="co"># rows run north to south</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>    az, alt <span class="op">=</span> np.radians(<span class="dv">315</span>), np.radians(<span class="dv">45</span>)                 <span class="co"># light from the north-west</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>    slope <span class="op">=</span> np.arctan(np.hypot(dzdx, dzdy))</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>    aspect <span class="op">=</span> np.arctan2(<span class="op">-</span>dzdx, dzdy)</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>    shade <span class="op">=</span> np.sin(alt) <span class="op">*</span> np.cos(slope) <span class="op">+</span> np.cos(alt) <span class="op">*</span> np.sin(slope) <span class="op">*</span> np.cos(az <span class="op">-</span> aspect)</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>    fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="dv">6</span>))</span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>    dtm.plot(ax<span class="op">=</span>ax, cmap<span class="op">=</span><span class="st">"gist_earth"</span>, cbar_kwargs<span class="op">=</span>{<span class="st">"label"</span>: <span class="st">"elevation (m)"</span>})</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>    ax.imshow(shade, cmap<span class="op">=</span><span class="st">"gray"</span>, alpha<span class="op">=</span><span class="fl">0.35</span>,</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>              extent<span class="op">=</span>(<span class="bu">float</span>(dtm.x[<span class="dv">0</span>]), <span class="bu">float</span>(dtm.x[<span class="op">-</span><span class="dv">1</span>]), <span class="bu">float</span>(dtm.y[<span class="op">-</span><span class="dv">1</span>]), <span class="bu">float</span>(dtm.y[<span class="dv">0</span>])))</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    ax.set_aspect(<span class="st">"equal"</span>)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="tile-services_files/figure-html/cell-18-output-1.png" class="img-fluid figure-img"></p>
+<figcaption>Environment Agency LiDAR composite DTM around Scafell Pike, 2 m on EPSG:27700, with hillshade.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="using-a-service-politely" class="level2">
+<h2 class="anchored" data-anchor-id="using-a-service-politely">Using a service politely</h2>
+<p>Being polite is the caller’s job, and GDAL has the settings for it:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Where</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;UserAgent&gt;</code></td>
+<td>WMS XML</td>
+<td>identifies you; some hosts refuse requests without one</td>
+</tr>
+<tr class="even">
+<td><code>&lt;MaxConnections&gt;</code></td>
+<td>WMS XML</td>
+<td>concurrent requests to the host (default 2)</td>
+</tr>
+<tr class="odd">
+<td><code>&lt;Cache&gt;&lt;Path&gt;</code></td>
+<td>WMS XML</td>
+<td>tiles kept on disk and reused</td>
+</tr>
+<tr class="even">
+<td><code>GDAL_HTTP_MAX_RETRY</code>, <code>GDAL_HTTP_RETRY_DELAY</code></td>
+<td>config option</td>
+<td>retries on 429 and 5xx</td>
+</tr>
+<tr class="odd">
+<td><code>GDAL_HTTP_USERAGENT</code>, <code>GDAL_HTTP_HEADERS</code></td>
+<td>config option</td>
+<td>the same, for <code>WMTS:</code> and <code>WCS:</code> sources</td>
+</tr>
+</tbody>
+</table>
+<p>With dask, keep the band dimension in one chunk (<code>chunks={"band": -1, "x": 1024, "y": 1024}</code>). Otherwise each band chunk fetches the same tiles again. Tiles on the seams between chunks are also fetched once per chunk; the cache absorbs those.</p>
+<p><span class="footer-versions">Rendered with GDAL 3.13.3, xarray 2026.4.1.dev32+g71cfb13ac, numpy 2.5.5, gdalxarray 0.5.1, rasterix 0.3.0.</span></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const a = window.document.createElement('a');
+      a.classList.add('top-right');
+      a.classList.add('quarto-color-scheme-toggle');
+      a.href = "";
+      a.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      a.appendChild(i);
+      window.document.body.appendChild(a);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/hypertidy\.github\.io\/gdalxarray\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>gdalxarray: Apache-2.0</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/hypertidy/gdalxarray/edit/main/docs/gallery/tile-services.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/hypertidy/gdalxarray/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li><li><a href="https://github.com/hypertidy/gdalxarray/blob/main/docs/gallery/tile-services.qmd" class="toc-action"><i class="bi empty"></i>View source</a></li></ul></div></div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org">Quarto</a>; examples run on every build</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>
